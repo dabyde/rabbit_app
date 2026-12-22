@@ -1,18 +1,18 @@
 {
-  "name": "Blind Test",
-  "short_name": "Blind Test",
-  "start_url": "/",
+  "name": "Rabbit App",
+  "short_name": "Rabbit App",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#111318",
   "theme_color": "#111318",
   "icons": [
     {
-      "src": "/static/icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/static/icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
