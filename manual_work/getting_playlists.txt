@@ -1,0 +1,22 @@
+YouTube: 
+https://www.youtube.com/watch?v=oLt-FGy4R2E
+rock : https://www.youtube.com/watch?v=fJ9rUzIMcZQ&list=PL0GvsLQil0MmYC96KEs_7dTNsLm1PS6JX
+jazz : https://www.youtube.com/watch?v=ZZcuSBouhVA&list=PL8F6B0753B2CCA128
+jazz with lyrics : https://www.youtube.com/watch?v=A3yCcXgbKrE&list=PLsAKD3zHZZ7hPUc7Y2QQRJ1T4dyXAHv4B
+pop : https://www.youtube.com/watch?v=JGwWNGJdvx8&list=PLLRIXAxtV8zwSNxHwvdMVsxshybCCyuRT
+
+PL0GvsLQil0MmYC96KEs_7dTNsLm1PS6JX
+PL8F6B0753B2CCA128
+PLsAKD3zHZZ7hPUc7Y2QQRJ1T4dyXAHv4B
+PLLRIXAxtV8zwSNxHwvdMVsxshybCCyuRT
+
+
+Deezer: 
+https://www.deezer.com/fr/playlist/16143064883
+python deezer.py "https://www.deezer.com/fr/playlist/16143064883"
+
+
+
+set YOUTUBE_API_KEY=AIzaSyABC74MUHST4kDD3Sh-R-nDzFi_trSRjHc
+python songs.py "PL0GvsLQil0MmYC96KEs_7dTNsLm1PS6JX" --
+genre pop --dry-run

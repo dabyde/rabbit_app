@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rabbit App">
+<meta name="theme-color" content="#111318">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Rabbit App</title>
+<style>
+  :root {
+    --bg: #111318; --card: #1c1f27; --line: #2c303b; --text: #eef0f4; --muted: #9aa1ae;
+    --accent: #ff5a5f; --accent-2: #ffb347; --ok: #3ecf8e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 72px); }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 28px; margin: 8px 0 4px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 24px 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 999px; padding: 9px 14px; font-size: 15px; cursor: pointer; }
+  .chip small { color: var(--muted); margin-left: 4px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.on small { color: #ffe1e2; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px;
+    font-size: 18px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; }
+  .btn.secondary { background: var(--card); border: 1px solid var(--line); color: var(--text); }
+  .btn:disabled { opacity: .4; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 10px; }
+  .player-wrap { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 14px;
+    overflow: hidden; background: #000; }
+  .player-wrap iframe, #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 14px 0 6px; }
+  .progress div { height: 100%; width: 0; background: var(--accent-2); transition: width .3s linear; }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; }
+  .answer { text-align: center; padding: 18px 12px; min-height: 92px; }
+  .answer .song { font-size: 22px; font-weight: 700; }
+  .answer .artist { font-size: 18px; color: var(--accent-2); }
+  .answer .info { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .hidden { display: none !important; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: rgba(17,19,24,.94);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  nav button { flex: 1; background: none; border: 0; color: var(--muted); padding: 14px 0; font-size: 15px; }
+  nav button.on { color: var(--text); font-weight: 600; }
+  input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; font-size: 16px; }
+  .lib-item { padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .lib-item .t { font-weight: 600; }
+  .lib-item .s { color: var(--muted); font-size: 13px; }
+  .edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .edit-grid label { font-size: 12px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .listen { text-align: center; padding: 34px 12px; }
+  .listen .big { font-size: 54px; line-height: 1; }
+  .listen .note { margin-top: 12px; }
+  code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- SETUP -->
+  <section id="setup">
+    <h1>Rabbit App</h1>
+    <p class="sub" id="libSummary">Loading library…</p>
+
+    <h2>1. How long?</h2>
+    <div class="chips" id="durations"></div>
+
+    <h2>2. Genre <span style="text-transform:none;letter-spacing:0">(none = all)</span></h2>
+    <div class="chips" id="genres"></div>
+
+    <h2>3. Period <span style="text-transform:none;letter-spacing:0">(none = all)</span></h2>
+    <div class="chips" id="decades"></div>
+
+    <h2>4. Time per song</h2>
+    <div class="chips" id="clips"></div>
+
+    <div style="height:24px"></div>
+    <button class="btn" id="startBtn">Start session</button>
+    <p class="note" id="setupNote"></p>
+  </section>
+
+  <!-- PLAY -->
+  <section id="play" class="hidden">
+    <div class="meta" style="margin-bottom:10px">
+      <span id="counter"></span><span id="remaining"></span>
+    </div>
+    <div class="player-wrap" id="ytWrap"><div id="player"></div></div>
+    <div class="card listen hidden" id="audioCard">
+      <div class="big">🎧</div>
+      <div class="note" id="audioMsg">Listen…</div>
+      <button class="btn hidden" id="tapPlay" style="margin-top:14px">▶ Play</button>
+    </div>
+    <audio id="audio" preload="auto" playsinline></audio>
+    <p class="note" id="blindTip">Keep this screen facing you (or face down): the video shows the song.
+      Players just listen, ideally through a Bluetooth or AirPlay speaker.</p>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="card answer" id="answer">
+      <div class="info">Who is it? Tap “Reveal” when you're ready.</div>
+    </div>
+    <div style="height:12px"></div>
+    <div class="row">
+      <button class="btn secondary" id="prevBtn">Back</button>
+      <button class="btn secondary" id="revealBtn">Reveal</button>
+      <button class="btn" id="nextBtn">Next</button>
+    </div>
+    <div style="height:12px"></div>
+    <button class="btn secondary" id="endBtn">End session</button>
+  </section>
+
+  <!-- LIBRARY -->
+  <section id="library" class="hidden">
+    <h1>Library</h1>
+    <p class="sub" id="libHint">Tap a song to fix its artist, title, year or genre.</p>
+    <input id="search" placeholder="Search artist, title, genre, video…">
+    <div id="libList"></div>
+  </section>
+
+</main>
+
+<nav>
+  <button id="tabPlay" class="on">Play</button>
+  <button id="tabLib">Library</button>
+</nav>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const state = {
+  minutes: 10, genres: new Set(), decades: new Set(), clip: null,
+  queue: [], i: 0, player: null, ytReady: false, tick: null,
+};
+
+// ---------- setup screen ----------
+function chip(label, count, on, onClick) {
+  const b = document.createElement('button');
+  b.className = 'chip' + (on ? ' on' : '');
+  b.innerHTML = label + (count != null ? `<small>${count}</small>` : '');
+  b.onclick = () => { onClick(); };
+  return b;
+}
+
+function renderSingle(el, options, current, set) {
+  el.innerHTML = '';
+  options.forEach(([label, value]) =>
+    el.appendChild(chip(label, null, value === current, () => { set(value); renderSetup(); })));
+}
+
+function renderMulti(el, items, selected) {
+  el.innerHTML = '';
+  if (!items.length) { el.innerHTML = '<span class="note">Nothing tagged yet.</span>'; return; }
+  items.forEach(([name, n]) => el.appendChild(chip(name, n, selected.has(name), () => {
+    selected.has(name) ? selected.delete(name) : selected.add(name); renderSetup();
+  })));
+}
+
+let facets = { genres: [], decades: [], total: 0, total_seconds: 0 };
+function renderSetup() {
+  renderSingle($('durations'), [['5 min',5],['10 min',10],['20 min',20],['30 min',30],['1 hour',60]],
+    state.minutes, v => state.minutes = v);
+  renderMulti($('genres'), facets.genres, state.genres);
+  renderMulti($('decades'), facets.decades, state.decades);
+  renderSingle($('clips'), [['Full snippet',null],['10 s',10],['15 s',15],['30 s',30]],
+    state.clip, v => state.clip = v);
+}
+
+// ---------- library data ----------
+// The whole library is one file, library.json, next to this page. Online (GitHub Pages)
+// it is the file you pushed; on your PC (start.bat) the local server builds it live.
+let LIB = [], EDITABLE = false;
+
+function decadeOf(r) {
+  if (r.year) return `${Math.floor(r.year / 10) % 10}0s`;
+  for (const t of (r.tags || '').split(',').map(x => x.trim()))
+    if (/^\d0s$/.test(t)) return t;
+  return null;
+}
+
+function computeFacets() {
+  const genres = {}, decades = {};
+  let secs = 0;
+  for (const r of LIB) {
+    if (r.genre) genres[r.genre] = (genres[r.genre] || 0) + 1;
+    const d = decadeOf(r);
+    if (d) decades[d] = (decades[d] || 0) + 1;
+    secs += r.end_s - r.start_s;
+  }
+  const order = d => +d[0] + (+d[0] >= 5 ? 10 : 20);   // 60s..90s, then 00s..20s
+  return {
+    total: LIB.length, total_seconds: secs,
+    genres: Object.entries(genres).sort((a, b) => b[1] - a[1]),
+    decades: Object.entries(decades).sort((a, b) => order(a[0]) - order(b[0])),
+  };
+}
+
+function buildSession(minutes, genres, decades, clip) {
+  const pool = LIB.filter(r => (!genres.length || genres.includes(r.genre))
+                            && (!decades.length || decades.includes(decadeOf(r))));
+  for (let i = pool.length - 1; i > 0; i--) {             // shuffle
+    const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const queue = [], seen = new Set();
+  let total = 0;
+  for (const r of pool) {
+    const key = (r.artist || '').toLowerCase() + '|' + (r.title || '').toLowerCase();
+    if (r.title && seen.has(key)) continue;                // same song twice
+    seen.add(key);
+    let len = r.end_s - r.start_s;
+    if (clip) len = Math.min(len, clip);
+    queue.push({ ...r, end_s: r.start_s + len, decade: decadeOf(r) });
+    total += len;
+    if (total >= minutes * 60) break;
+  }
+  return { queue, seconds: total, short: total < minutes * 60 };
+}
+
+async function loadData() {
+  try {
+    LIB = await (await fetch('library.json?v=' + Date.now(), { cache: 'no-store' })).json();
+  } catch (e) { LIB = []; }
+  try { EDITABLE = (await fetch('api/ping', { cache: 'no-store' })).ok; } catch (e) { EDITABLE = false; }
+}
+
+async function loadFacets() {
+  await loadData();
+  facets = computeFacets();
+  const mins = Math.round(facets.total_seconds / 60);
+  $('libSummary').textContent = facets.total
+    ? `${facets.total} songs in your library (about ${mins} min of music).`
+    : 'Your library is empty. Import some songs first (see README).';
+  $('startBtn').disabled = !facets.total;
+  renderSetup();
+}
+
+$('startBtn').onclick = async () => {
+  const data = buildSession(state.minutes, [...state.genres], [...state.decades], state.clip);
+  if (!data.queue.length) {
+    $('setupNote').textContent = 'No songs match those choices. Try fewer filters.';
+    return;
+  }
+  $('setupNote').textContent = '';
+  state.queue = data.queue; state.i = 0;
+  if (data.short) {
+    alert(`Only ${data.queue.length} songs match (${Math.round(data.seconds/60)} min). Playing those.`);
+  }
+  state.playing = true;
+  show('play');
+  playCurrent();
+};
+
+// ---------- play screen ----------
+function onYouTubeIframeAPIReady() { state.ytReady = true; }
+
+const audio = $('audio');
+const previewCache = {};
+// Deezer's API can't be called with fetch() from a web page, but it supports JSONP.
+function jsonp(url) {
+  return new Promise((resolve) => {
+    const cb = 'dz' + Math.random().toString(36).slice(2);
+    const tag = document.createElement('script');
+    const done = (v) => { delete window[cb]; tag.remove(); resolve(v); };
+    window[cb] = done;
+    tag.onerror = () => done(null);
+    tag.src = url + (url.includes('?') ? '&' : '?') + 'output=jsonp&callback=' + cb;
+    document.head.appendChild(tag);
+    setTimeout(() => window[cb] && done(null), 10000);
+  });
+}
+async function previewFor(s) {
+  // Deezer preview links expire, so get a fresh one for each session.
+  if (!previewCache[s.deezer_id]) {
+    const d = await jsonp('https://api.deezer.com/track/' + s.deezer_id);
+    previewCache[s.deezer_id] = (d && d.preview) || null;
+  }
+  return previewCache[s.deezer_id];
+}
+audio.addEventListener('timeupdate', () => {
+  const s = state.queue[state.i];
+  if (s && s.source === 'deezer' && audio.currentTime >= s.end_s) { audio.pause(); revealAnswer(); }
+});
+audio.addEventListener('ended', revealAnswer);
+$('tapPlay').onclick = () => { $('tapPlay').classList.add('hidden'); audio.play(); };
+
+async function playDeezer(s) {
+  $('ytWrap').classList.add('hidden'); $('blindTip').classList.add('hidden');
+  $('audioCard').classList.remove('hidden'); $('tapPlay').classList.add('hidden');
+  if (state.player && state.player.pauseVideo) state.player.pauseVideo();
+  $('audioMsg').textContent = 'Listen…';
+  const url = await previewFor(s);
+  if (!url) { $('audioMsg').textContent = 'No preview for this song, skip it with Next.'; return; }
+  audio.src = url;
+  audio.currentTime = s.start_s || 0;
+  audio.play().catch(() => $('tapPlay').classList.remove('hidden'));  // iPhone may want a tap
+  const next = state.queue[state.i + 1];
+  if (next && next.source === 'deezer') previewFor(next);              // get the next one ready
+}
+
+function playCurrent() {
+  const s = state.queue[state.i];
+  hideAnswer();
+  $('counter').textContent = `Song ${state.i + 1} of ${state.queue.length}`;
+  const left = state.queue.slice(state.i).reduce((a, x) => a + (x.end_s - x.start_s), 0);
+  $('remaining').textContent = `~${Math.ceil(left / 60)} min left`;
+  $('prevBtn').disabled = state.i === 0;
+  $('nextBtn').textContent = state.i === state.queue.length - 1 ? 'Finish' : 'Next';
+
+  clearInterval(state.tick);
+  state.tick = setInterval(updateBar, 250);
+  if (s.source === 'deezer') { playDeezer(s); return; }
+  audio.pause();
+  $('audioCard').classList.add('hidden');
+  $('ytWrap').classList.remove('hidden'); $('blindTip').classList.remove('hidden');
+
+  const opts = { videoId: s.video_id, startSeconds: s.start_s, endSeconds: s.end_s };
+  if (!state.player) {
+    if (!state.ytReady) { setTimeout(playCurrent, 300); return; }
+    state.player = new YT.Player('player', {
+      videoId: s.video_id,
+      playerVars: { start: s.start_s, end: s.end_s, autoplay: 1, playsinline: 1, rel: 0 },
+      events: {
+        onReady: (e) => e.target.playVideo(),
+        onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) revealAnswer(); },
+      },
+    });
+  } else {
+    state.player.loadVideoById(opts);
+  }
+}
+
+function updateBar() {
+  const s = state.queue[state.i];
+  let now;
+  if (s.source === 'deezer') now = audio.currentTime;
+  else if (state.player && state.player.getCurrentTime) now = state.player.getCurrentTime();
+  else return;
+  const t = now - s.start_s;
+  const pct = Math.max(0, Math.min(100, 100 * t / (s.end_s - s.start_s)));
+  $('bar').style.width = pct + '%';
+}
+
+function hideAnswer() {
+  $('answer').innerHTML = '<div class="info">Who is it? Tap “Reveal” when you\'re ready.</div>';
+}
+function revealAnswer() {
+  const s = state.queue[state.i];
+  const info = [s.year, s.genre].filter(Boolean).join(' · ');
+  $('answer').innerHTML = `
+    <div class="song">${esc(s.title || 'Unknown title')}</div>
+    <div class="artist">${esc(s.artist || '')}</div>
+    <div class="info">${esc(info)}</div>`;
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+$('revealBtn').onclick = revealAnswer;
+$('nextBtn').onclick = () => {
+  if (state.i < state.queue.length - 1) { state.i++; playCurrent(); } else endSession();
+};
+$('prevBtn').onclick = () => { if (state.i > 0) { state.i--; playCurrent(); } };
+$('endBtn').onclick = endSession;
+function endSession() {
+  clearInterval(state.tick);
+  state.playing = false;
+  audio.pause();
+  if (state.player && state.player.stopVideo) state.player.stopVideo();
+  show('setup');
+}
+
+// ---------- library screen ----------
+async function loadLibrary() {
+  const q = $('search').value.trim().toLowerCase();
+  const rows = LIB.filter(r => !q || [r.artist, r.title, r.genre, r.source_title]
+    .some(v => (v || '').toLowerCase().includes(q))).slice().reverse().slice(0, 200);
+  const list = $('libList');
+  list.innerHTML = rows.length ? '' : '<div class="empty">No songs found.</div>';
+  rows.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'lib-item';
+    d.innerHTML = `<div class="t">${esc(r.artist || '?')} – ${esc(r.title || '?')}</div>
+      <div class="s">${esc([r.year, r.genre, r.tags].filter(Boolean).join(' · ') || 'no tags')}
+      · ${r.end_s - r.start_s}s · ${esc(r.source_title || '')}</div>`;
+    d.onclick = (ev) => { if (EDITABLE && !d.querySelector('.edit-grid')) openEditor(d, r); };
+    list.appendChild(d);
+  });
+}
+
+function openEditor(el, r) {
+  const g = document.createElement('div');
+  g.className = 'edit-grid';
+  const fields = [['artist','Artist'],['title','Title'],['year','Year'],['genre','Genre'],
+                  ['tags','Tags'],['start_s','Start (s)'],['end_s','End (s)']];
+  g.innerHTML = fields.map(([k, l]) =>
+    `<div><label>${l}</label><input data-k="${k}" value="${esc(r[k] ?? '')}"></div>`).join('') +
+    `<div style="grid-column:1/-1" class="row">
+       <button class="btn secondary" data-a="del">Delete</button>
+       <button class="btn" data-a="save">Save</button></div>`;
+  g.onclick = async (ev) => {
+    ev.stopPropagation();
+    const a = ev.target.dataset.a;
+    if (a === 'save') {
+      const body = {};
+      g.querySelectorAll('input').forEach(i => {
+        const k = i.dataset.k, v = i.value.trim();
+        body[k] = ['year','start_s','end_s'].includes(k) ? (v ? parseInt(v) : null) : (v || null);
+      });
+      await fetch('api/snippets/' + r.id, { method: 'PATCH',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+      await loadFacets(); loadLibrary();
+    } else if (a === 'del' && confirm('Remove this song from the library?')) {
+      await fetch('api/snippets/' + r.id, { method: 'DELETE' });
+      await loadFacets(); loadLibrary();
+    }
+  };
+  el.appendChild(g);
+}
+
+let searchTimer;
+$('search').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadLibrary, 250); };
+
+// ---------- tabs ----------
+function show(name) {
+  ['setup', 'play', 'library'].forEach(s => $(s).classList.toggle('hidden', s !== name));
+  $('tabPlay').classList.toggle('on', name !== 'library');
+  $('tabLib').classList.toggle('on', name === 'library');
+  window.scrollTo(0, 0);
+}
+$('tabPlay').onclick = () => show(state.playing ? 'play' : 'setup');
+$('tabLib').onclick = () => {
+  $('libHint').textContent = EDITABLE ? 'Tap a song to fix its artist, title, year or genre.'
+                                      : 'All the songs in the library.';
+  show('library'); loadLibrary();
+};
+
+loadFacets();
+</script>
+</body>
+</html>
