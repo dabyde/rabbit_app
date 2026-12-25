@@ -70,15 +70,20 @@
   .listen .big { font-size: 54px; line-height: 1; }
   .listen .note { margin-top: 12px; }
   /* welcome + gift pages */
-  .screen-full { min-height: calc(100vh - env(safe-area-inset-top) - 32px); display: flex;
-    flex-direction: column; }
+  .screen-full { min-height: calc(100vh - env(safe-area-inset-top) - 32px);
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 48px);
+    display: flex; flex-direction: column; }
+  /* Welcome screen always fits the screen exactly: no scrolling */
+  #welcome { position: fixed; inset: 0; min-height: 0; max-width: 560px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+    overflow: hidden; }
   .welcome-mid { flex: 1; display: flex; flex-direction: column; align-items: center;
     justify-content: center; text-align: center; gap: 14px; }
   .welcome-name { text-align: center; font-size: 34px; font-weight: 800; margin-top: 18px;
     color: var(--accent); letter-spacing: .01em; }
   .gift-btn { background: none; border: 0; color: var(--text); cursor: pointer; display: flex;
     flex-direction: column; align-items: center; gap: 10px; padding: 10px; }
-  .gift-btn svg { width: 230px; height: 230px; filter: drop-shadow(0 14px 30px rgba(61,26,66,.35));
+  .gift-btn svg { width: min(230px, 30vh); height: min(230px, 30vh); filter: drop-shadow(0 14px 30px rgba(61,26,66,.35));
     animation: bob 3s ease-in-out infinite; }
   .gift-btn span { font-size: 20px; font-weight: 700; background: var(--accent); color: var(--accent-ink);
     border-radius: 999px; padding: 12px 26px; box-shadow: 0 6px 0 #c9bd2e, 0 10px 24px rgba(0,0,0,.25);
@@ -109,6 +114,7 @@
     font-family: "Noteworthy", "Marker Felt", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
     font-size: 24px; font-weight: 700; color: var(--accent); }
   .hint svg { position: absolute; left: calc(58% - 78px); top: -2px; width: 80px; height: 70px; }
+  @media (max-height: 600px) { .hint .txt { top: 38px; font-size: 20px; } .hint svg { height: 52px; } }
   code { background: var(--card); padding: 2px 6px; border-radius: 6px; }
 </style>
 </head>
@@ -255,7 +261,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const state = {
-  minutes: 10, genres: new Set(), decades: new Set(), clip: null,
+  minutes: 10, genres: new Set(), decades: new Set(), clip: 30,
   queue: [], i: 0, player: null, ytReady: false, tick: null,
   likedOnly: false, libTab: 'all',
 };
@@ -300,7 +306,7 @@ function renderSetup() {
     state.minutes, v => state.minutes = v);
   renderMulti($('genres'), facets.genres, state.genres);
   renderMulti($('decades'), facets.decades, state.decades);
-  renderSingle($('clips'), [['Full snippet',null],['10 s',10],['15 s',15],['30 s',30]],
+  renderSingle($('clips'), [['10 s',10],['15 s',15],['30 s',30]],
     state.clip, v => state.clip = v);
   renderSingle($('likedOnly'), [['All songs',false],[`♥ Liked only (${LIB.filter(isLiked).length})`,true]],
     state.likedOnly, v => state.likedOnly = v);
