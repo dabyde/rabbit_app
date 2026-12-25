@@ -108,6 +108,12 @@
   .ctl.main { width: 76px; height: 76px; background: var(--accent); color: var(--accent-ink); border: 0;
     box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   .ctl.heart.on { color: var(--accent); border-color: var(--accent); }
+  .known-btn { margin-top: 16px; background: none; border: 1.5px solid var(--line); color: var(--text);
+    border-radius: 999px; padding: 9px 18px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .known-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .known-mark { background: none; border: 1.5px solid var(--line); color: var(--muted); border-radius: 999px;
+    font-size: 13px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+  .known-mark.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
   /* "click here" handwritten hint */
   .hint { position: relative; width: 100%; height: 0; }
   .hint .txt { position: absolute; left: 58%; top: 52px; transform: rotate(-6deg); white-space: nowrap;
@@ -220,6 +226,7 @@
         <button class="ctl main" id="playPauseBtn" title="Play / pause"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
         <button class="ctl heart" id="likeBtn" title="I like this song">♡</button>
       </div>
+      <button class="known-btn" id="knownBtn">✓ I know this song</button>
     </div>
     <audio id="audio" preload="auto" playsinline></audio>
     <p class="note" id="blindTip">Keep this screen facing you (or face down): the video shows the song.
@@ -269,6 +276,15 @@ const LIKE_KEY = 'rabbit_likes';
 let likes = new Set(JSON.parse(localStorage.getItem(LIKE_KEY) || '[]'));
 const songKey = s => s.deezer_id ? 'dz' + s.deezer_id : s.video_id + '@' + s.start_s;
 const isLiked = s => likes.has(songKey(s));
+// "I know this song": these songs are left out of future sessions (saved on this phone only)
+const KNOWN_KEY = 'rabbit_known';
+let known = new Set(JSON.parse(localStorage.getItem(KNOWN_KEY) || '[]'));
+const isKnown = s => known.has(songKey(s));
+function toggleKnown(s) {
+  const k = songKey(s);
+  known.has(k) ? known.delete(k) : known.add(k);
+  localStorage.setItem(KNOWN_KEY, JSON.stringify([...known]));
+}
 function toggleLike(s) {
   const k = songKey(s);
   likes.has(k) ? likes.delete(k) : likes.add(k);
@@ -336,7 +352,8 @@ function computeFacets() {
 }
 
 function buildSession(minutes, genres, decades, clip) {
-  const pool = LIB.filter(r => (!genres.length || genres.includes(r.genre))
+  const pool = LIB.filter(r => !isKnown(r)
+                            && (!genres.length || genres.includes(r.genre))
                             && (!decades.length || decades.includes(decadeOf(r))));
   for (let i = pool.length - 1; i > 0; i--) {             // shuffle
     const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -446,6 +463,7 @@ function playCurrent() {
   $('prevBtn').disabled = state.i === 0;
   $('nextBtn').textContent = state.i === state.queue.length - 1 ? 'Finish' : 'Next';
   renderLike();
+  renderKnown();
   setPauseLabel(false);
 
   clearInterval(state.tick);
@@ -533,6 +551,13 @@ function renderLike() {
   $('likeBtn').classList.toggle('on', !!on);
 }
 $('likeBtn').onclick = () => { toggleLike(state.queue[state.i]); renderLike(); };
+function renderKnown() {
+  const s = state.queue[state.i];
+  const on = s && isKnown(s);
+  $('knownBtn').textContent = on ? '✓ Known: won\'t come back' : '✓ I know this song';
+  $('knownBtn').classList.toggle('on', !!on);
+}
+$('knownBtn').onclick = () => { toggleKnown(state.queue[state.i]); renderKnown(); };
 $('nextBtn').onclick = () => {
   if (state.i < state.queue.length - 1) { state.i++; playCurrent(); } else endSession();
 };
@@ -548,10 +573,11 @@ function endSession() {
 
 // ---------- library screen ----------
 async function loadLibrary() {
-  renderSingle($('libTabs'), [['All songs','all'],[`♥ Liked (${LIB.filter(isLiked).length})`,'liked']],
+  renderSingle($('libTabs'), [['All songs','all'],[`♥ Liked (${LIB.filter(isLiked).length})`,'liked'],
+    [`✓ Known (${LIB.filter(isKnown).length})`,'known']],
     state.libTab, v => { state.libTab = v; loadLibrary(); });
   const q = $('search').value.trim().toLowerCase();
-  const rows = LIB.filter(r => state.libTab !== 'liked' || isLiked(r)).filter(r => !q || [r.artist, r.title, r.genre, r.source_title]
+  const rows = LIB.filter(r => (state.libTab !== 'liked' || isLiked(r)) && (state.libTab !== 'known' || isKnown(r))).filter(r => !q || [r.artist, r.title, r.genre, r.source_title]
     .some(v => (v || '').toLowerCase().includes(q))).slice().reverse().slice(0, 200);
   const list = $('libList');
   list.innerHTML = rows.length ? '' : '<div class="empty">No songs found.</div>';
@@ -561,7 +587,9 @@ async function loadLibrary() {
     d.innerHTML = `<div class="body"><div class="t">${esc(r.artist || '?')} – ${esc(r.title || '?')}</div>
       <div class="s">${esc([r.year, r.genre, r.tags].filter(Boolean).join(' · ') || 'no tags')}
       · ${r.end_s - r.start_s}s · ${esc(r.source_title || '')}</div></div>
+      <button class="known-mark${isKnown(r) ? ' on' : ''}" title="I know this song">✓</button>
       <button class="heart${isLiked(r) ? ' on' : ''}">${isLiked(r) ? '♥' : '♡'}</button>`;
+    d.querySelector('.known-mark').onclick = (ev) => { ev.stopPropagation(); toggleKnown(r); loadLibrary(); };
     d.querySelector('.heart').onclick = (ev) => { ev.stopPropagation(); toggleLike(r); loadLibrary(); };
     d.querySelector('.body').onclick = () => { if (EDITABLE && !d.querySelector('.edit-grid')) openEditor(d, r); };
     list.appendChild(d);
