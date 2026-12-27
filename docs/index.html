@@ -318,8 +318,17 @@ let facets = { genres: [], decades: [], total: 0, total_seconds: 0 };
 function renderSetup() {
   renderSingle($('durations'), [['5 min',5],['10 min',10],['20 min',20],['30 min',30],['1 hour',60]],
     state.minutes, v => state.minutes = v);
-  renderMulti($('genres'), facets.genres, state.genres);
-  renderMulti($('decades'), facets.decades, state.decades);
+  // Numbers follow the other filter: a genre shows its songs in the chosen periods,
+  // a period shows its songs in the chosen genres (songs marked "I know" not counted).
+  const g = {}, d = {}, gs = [...state.genres], ds = [...state.decades];
+  for (const r of LIB) {
+    if (isKnown(r)) continue;
+    const dec = decadeOf(r);
+    if (r.genre && (!ds.length || ds.includes(dec))) g[r.genre] = (g[r.genre] || 0) + 1;
+    if (dec && (!gs.length || gs.includes(r.genre))) d[dec] = (d[dec] || 0) + 1;
+  }
+  renderMulti($('genres'), facets.genres.map(([n]) => [n, g[n] || 0]), state.genres);
+  renderMulti($('decades'), facets.decades.map(([n]) => [n, d[n] || 0]), state.decades);
 }
 
 // ---------- library data ----------
@@ -358,19 +367,41 @@ function buildSession(minutes, genres, decades, clip) {
   for (let i = pool.length - 1; i > 0; i--) {             // shuffle
     const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const queue = [], seen = new Set();
+  const queue = [], seen = new Set(), waiting = [];
   let total = 0;
-  for (const r of pool) {
-    const key = (r.artist || '').toLowerCase() + '|' + (r.title || '').toLowerCase();
-    if (r.title && seen.has(key)) continue;                // same song twice
-    seen.add(key);
+  const target = minutes * 60;
+  const add = (r) => {
     let len = r.end_s - r.start_s;
     if (clip) len = Math.min(len, clip);
     queue.push({ ...r, end_s: r.start_s + len, decade: decadeOf(r) });
     total += len;
-    if (total >= minutes * 60) break;
+  };
+  const last = () => queue.length ? artistKey(queue[queue.length - 1]) : null;
+  // Never two songs by the same artist in a row: a song whose artist just played
+  // waits until another artist has played in between.
+  const placeWaiting = () => {
+    let i = waiting.findIndex(w => artistKey(w) !== last());
+    while (i >= 0 && total < target) {
+      add(waiting.splice(i, 1)[0]);
+      i = waiting.findIndex(w => artistKey(w) !== last());
+    }
+  };
+  for (const r of pool) {
+    if (total >= target) break;
+    const key = (r.artist || '').toLowerCase() + '|' + (r.title || '').toLowerCase();
+    if (r.title && seen.has(key)) continue;                // same song twice
+    seen.add(key);
+    if (artistKey(r) === last()) { waiting.push(r); continue; }
+    add(r);
+    placeWaiting();
   }
-  return { queue, seconds: total, short: total < minutes * 60 };
+  return { queue, seconds: total, short: total < target };
+}
+
+// Main artist name, so "Queen" and "Queen & David Bowie" count as the same artist.
+function artistKey(r) {
+  return (r.artist || '').toLowerCase()
+    .split(/\s+(?:feat\.?|ft\.?|featuring|&|and|et|x|with|vs\.?)\s+|,|\//)[0].trim();
 }
 
 async function loadData() {

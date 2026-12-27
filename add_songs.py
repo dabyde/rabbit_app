@@ -15,6 +15,7 @@ import requests
 import db
 import deezer
 from export import write_library
+import uploads_log
 
 
 def resolve(link):
@@ -98,11 +99,16 @@ def main():
                     f"Move them to '{genre}' too? (y/n): ").strip().lower()
         move = ans.startswith(("y", "o"))
 
+    upload = uploads_log.start(con, genre)  # remembered, so manage_genres can fix or cancel it
     added = moved = skipped = 0
     for t in tracks:
         artist, title = t["artist"]["name"], t.get("title_short") or t["title"]
         if db.has_song(con, artist, title):
             if move:
+                for r in con.execute("SELECT id, genre FROM snippets WHERE lower(artist) = lower(?) "
+                                     "AND lower(title) = lower(?) AND genre IS NOT ?",
+                                     (artist, title, genre)).fetchall():
+                    uploads_log.record(con, upload, r["id"], r["genre"] or "")
                 con.execute("UPDATE snippets SET genre = ? WHERE lower(artist) = lower(?) "
                             "AND lower(title) = lower(?)", (genre, artist, title))
                 moved += 1
@@ -115,6 +121,9 @@ def main():
         db.add_snippet(con, video_id=f"deezer:{t['id']}", source_title=t["album"]["title"],
                        start_s=0, end_s=30, artist=artist, title=title, year=year, genre=genre,
                        tags=None, method="deezer-preview", source="deezer", deezer_id=t["id"])
+        row = con.execute("SELECT id FROM snippets WHERE video_id = ?", (f"deezer:{t['id']}",)).fetchone()
+        if row:
+            uploads_log.record(con, upload, row["id"])
         added += 1
         print(f"  OK  {artist} - {title}")
     con.commit()
